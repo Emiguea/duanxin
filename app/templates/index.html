@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能旅游行程规划系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #10b981;
+            --accent-color: #f59e0b;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .hero-section {
+            background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)),
+                        url('https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=beautiful%20tourist%20destination%20with%20mountains%20and%20lake%20scenery&image_size=landscape_16_9');
+            background-size: cover;
+            background-position: center;
+            padding: 80px 0;
+            color: white;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+        }
+        
+        .destination-card {
+            cursor: pointer;
+            overflow: hidden;
+        }
+        
+        .destination-card img {
+            height: 200px;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+        
+        .destination-card:hover img {
+            transform: scale(1.1);
+        }
+        
+        .attraction-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 16px;
+            margin: 4px;
+            background: #f0f9ff;
+            border: 2px solid #0ea5e9;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .attraction-chip.selected {
+            background: #0ea5e9;
+            color: white;
+        }
+        
+        .attraction-chip:hover {
+            background: #0ea5e9;
+            color: white;
+        }
+        
+        .day-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-left: 30px;
+            padding-bottom: 20px;
+            border-left: 2px solid #e2e8f0;
+            margin-left: 10px;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -7px;
+            top: 0;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--primary-color);
+        }
+        
+        .timeline-item:last-child {
+            border-left: none;
+        }
+        
+        .loading-spinner {
+            display: none;
+        }
+        
+        .loading-spinner.active {
+            display: block;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            padding: 12px 32px;
+            border-radius: 30px;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+        
+        .section-title {
+            position: relative;
+            display: inline-block;
+            margin-bottom: 30px;
+        }
+        
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 0;
+            width: 60px;
+            height: 4px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 2px;
+        }
+        
+        .stats-card {
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .map-container {
+            height: 400px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .nav-tabs .nav-link {
+            border: none;
+            color: #64748b;
+            font-weight: 500;
+            padding: 12px 24px;
+        }
+        
+        .nav-tabs .nav-link.active {
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+            background: transparent;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .error-message {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .success-message {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #16a34a;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-transparent">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="bi bi-airplane-fill me-2"></i>
+                智能旅游规划
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#destinations">目的地</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#planner">行程规划</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#itineraries">我的行程</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero-section text-center">
+        <div class="container">
+            <h1 class="display-4 fw-bold mb-4">智能旅游行程规划</h1>
+            <p class="lead mb-5">根据您的偏好、时间和预算，AI 智能规划最优游览路线</p>
+            <div class="row justify-content-center">
+                <div class="col-md-3">
+                    <div class="stats-card bg-white bg-opacity-10 rounded-3 backdrop-blur">
+                        <div class="stats-number text-white">5</div>
+                        <div class="text-white-50">热门城市</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stats-card bg-white bg-opacity-10 rounded-3 backdrop-blur">
+                        <div class="stats-number text-white">20+</div>
+                        <div class="text-white-50">精选景点</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stats-card bg-white bg-opacity-10 rounded-3 backdrop-blur">
+                        <div class="stats-number text-white">AI</div>
+                        <div class="text-white-50">智能规划</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="container py-5">
+        <section id="destinations" class="mb-5">
+            <h2 class="section-title h3 fw-bold mb-4">热门目的地</h2>
+            <div class="row" id="destinations-list">
+            </div>
+        </section>
+
+        <section id="planner" class="mb-5">
+            <div class="card p-4">
+                <h2 class="section-title h3 fw-bold mb-4">行程规划器</h2>
+                
+                <ul class="nav nav-tabs mb-4" id="plannerTabs">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#quick-plan">快速规划</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#custom-plan">自定义规划</a>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="quick-plan">
+                        <form id="quick-plan-form">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">选择目的地</label>
+                                    <select class="form-select" id="quick-destination" required>
+                                        <option value="">请选择目的地...</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">行程天数</label>
+                                    <select class="form-select" id="quick-days" required>
+                                        <option value="1">1 天</option>
+                                        <option value="2">2 天</option>
+                                        <option value="3" selected>3 天</option>
+                                        <option value="4">4 天</option>
+                                        <option value="5">5 天</option>
+                                        <option value="7">7 天</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">预算 (元)</label>
+                                    <input type="number" class="form-control" id="quick-budget" 
+                                           value="1000" min="100" step="100">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">最低评分</label>
+                                    <select class="form-select" id="quick-min-rating">
+                                        <option value="0">不限</option>
+                                        <option value="4.0">4.0 分以上</option>
+                                        <option value="4.5">4.5 分以上</option>
+                                        <option value="4.7">4.7 分以上</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">偏好类别 (可选)</label>
+                                <div id="quick-categories">
+                                    <span class="attraction-chip" data-category="历史古迹">历史古迹</span>
+                                    <span class="attraction-chip" data-category="自然景观">自然景观</span>
+                                    <span class="attraction-chip" data-category="园林景观">园林景观</span>
+                                    <span class="attraction-chip" data-category="特色街区">特色街区</span>
+                                    <span class="attraction-chip" data-category="现代建筑">现代建筑</span>
+                                    <span class="attraction-chip" data-category="主题乐园">主题乐园</span>
+                                </div>
+                            </div>
+                            <div class="text-center">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-magic me-2"></i>
+                                    开始规划
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="tab-pane fade" id="custom-plan">
+                        <form id="custom-plan-form">
+                            <div class="mb-3">
+                                <label class="form-label">选择目的地</label>
+                                <select class="form-select" id="custom-destination">
+                                    <option value="">请选择目的地查看景点...</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">选择景点 (点击选择/取消)</label>
+                                <div id="custom-attractions" class="min-h-100 p-3 bg-light rounded">
+                                    <p class="text-muted text-center">请先选择目的地...</p>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">行程天数</label>
+                                    <input type="number" class="form-control" id="custom-days" 
+                                           value="3" min="1" max="14">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">预算 (元)</label>
+                                    <input type="number" class="form-control" id="custom-budget" 
+                                           value="1000" min="0">
+                                </div>
+                            </div>
+                            <div class="text-center">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-magic me-2"></i>
+                                    生成行程
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div id="loading-spinner" class="loading-spinner text-center py-5">
+            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
+                <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-3 text-muted">AI 正在为您规划最优行程...</p>
+        </div>
+
+        <section id="result-section" class="mb-5" style="display: none;">
+            <div class="card p-4">
+                <h2 class="h3 fw-bold mb-4">
+                    <i class="bi bi-check-circle-fill text-success me-2"></i>
+                    行程规划结果
+                </h2>
+                
+                <div id="plan-info" class="mb-4">
+                    <p class="text-muted">为您生成了 <span id="plan-count" class="fw-bold text-primary">0</span> 条不同策略的路线方案，请选择最适合您的行程：</p>
+                </div>
+
+                <ul class="nav nav-tabs mb-4" id="plan-tabs">
+                </ul>
+
+                <div class="tab-content" id="plan-tab-content">
+                </div>
+
+                <div class="text-center mt-4">
+                    <button class="btn btn-outline-primary me-2" id="save-itinerary-btn">
+                        <i class="bi bi-save me-2"></i>
+                        保存当前方案
+                    </button>
+                    <button class="btn btn-outline-secondary" id="reset-btn">
+                        <i class="bi bi-arrow-counterclockwise me-2"></i>
+                        重新规划
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="itineraries" class="mb-5">
+            <div class="card p-4">
+                <h2 class="section-title h3 fw-bold mb-4">我的行程</h2>
+                <div id="my-itineraries">
+                    <p class="text-muted text-center py-5">暂无保存的行程</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <footer class="bg-dark text-white py-4 mt-5">
+        <div class="container text-center">
+            <p class="mb-0">
+                <i class="bi bi-airplane-fill me-2"></i>
+                智能旅游行程规划系统 &copy; 2024
+            </p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://webapi.amap.com/maps?v=2.0&key=YOUR_AMAP_KEY"></script>
+    
+    <script>
+        const API_BASE = '/api';
+        let currentDestinations = [];
+        let currentAttractions = [];
+        let selectedAttractionIds = [];
+        let selectedCategories = [];
+        let lastPlanResult = null;
+        let currentSelectedPlanIndex = 0;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDestinations();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            document.querySelectorAll('.attraction-chip').forEach(chip => {
+                chip.addEventListener('click', function() {
+                    this.classList.toggle('selected');
+                    updateSelectedCategories();
+                });
+            });
+
+            document.getElementById('quick-destination').addEventListener('change', function() {
+                const destId = this.value;
+                if (destId) {
+                    loadAttractionsForCustom(destId);
+                }
+            });
+
+            document.getElementById('custom-destination').addEventListener('change', function() {
+                const destId = this.value;
+                if (destId) {
+                    loadAttractionsForCustom(destId);
+                } else {
+                    document.getElementById('custom-attractions').innerHTML = 
+                        '<p class="text-muted text-center">请先选择目的地...</p>';
+                }
+            });
+
+            document.getElementById('quick-plan-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                submitQuickPlan();
+            });
+
+            document.getElementById('custom-plan-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                submitCustomPlan();
+            });
+
+            document.getElementById('save-itinerary-btn').addEventListener('click', saveItinerary);
+            document.getElementById('reset-btn').addEventListener('click', resetPlanner);
+        }
+
+        async function loadDestinations() {
+            try {
+                const response = await fetch(`${API_BASE}/destinations`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentDestinations = data.data;
+                    renderDestinations(data.data);
+                    populateDestinationSelects(data.data);
+                }
+            } catch (error) {
+                console.error('Error loading destinations:', error);
+            }
+        }
+
+        function renderDestinations(destinations) {
+            const container = document.getElementById('destinations-list');
+            const imagePrompts = {
+                '北京': 'beijing%20tiananmen%20square%20historical%20architecture%20china',
+                '上海': 'shanghai%20bund%20skyline%20modern%20cityscape%20night',
+                '西安': 'xian%20terracotta%20warriors%20ancient%20chinese%20history',
+                '杭州': 'hangzhou%20west%20lake%20scenic%20view%20chinese%20garden',
+                '成都': 'chengdu%20giant%20panda%20cute%20animal%20bamboo'
+            };
+            
+            container.innerHTML = destinations.map(dest => `
+                <div class="col-md-4 mb-4">
+                    <div class="card destination-card" data-destination-id="${dest.id}">
+                        <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=${imagePrompts[dest.name] || 'beautiful%20city%20scenery'}&image_size=landscape_4_3" 
+                             class="card-img-top" alt="${dest.name}">
+                        <div class="card-body">
+                            <h5 class="card-title">${dest.name}</h5>
+                            <p class="card-text text-muted small">${dest.country} · ${dest.province || dest.city}</p>
+                            <p class="card-text">${dest.description}</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="bi bi-star-fill text-warning"></i>
+                                    <span class="fw-bold">${dest.rating}</span>
+                                    <span class="text-muted small">(${dest.review_count}条评价)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            container.querySelectorAll('.destination-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const destId = this.dataset.destinationId;
+                    document.getElementById('quick-destination').value = destId;
+                    document.getElementById('custom-destination').value = destId;
+                    loadAttractionsForCustom(destId);
+                    
+                    document.querySelector('a[href="#planner"]').click();
+                });
+            });
+        }
+
+        function populateDestinationSelects(destinations) {
+            const quickSelect = document.getElementById('quick-destination');
+            const customSelect = document.getElementById('custom-destination');
+            
+            const options = destinations.map(dest => 
+                `<option value="${dest.id}">${dest.name}</option>`
+            ).join('');
+            
+            quickSelect.innerHTML += options;
+            customSelect.innerHTML += options;
+        }
+
+        async function loadAttractionsForCustom(destinationId) {
+            try {
+                const response = await fetch(`${API_BASE}/attractions?destination_id=${destinationId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentAttractions = data.data;
+                    renderAttractionChips(data.data);
+                }
+            } catch (error) {
+                console.error('Error loading attractions:', error);
+            }
+        }
+
+        function renderAttractionChips(attractions) {
+            const container = document.getElementById('custom-attractions');
+            selectedAttractionIds = [];
+            
+            container.innerHTML = attractions.map(attr => `
+                <span class="attraction-chip" data-attraction-id="${attr.id}">
+                    <i class="bi bi-geo-alt-fill me-1"></i>
+                    ${attr.name}
+                    <span class="badge bg-light text-dark ms-2">¥${attr.ticket_price || '免费'}</span>
+                </span>
+            `).join('');
+
+            container.querySelectorAll('.attraction-chip').forEach(chip => {
+                chip.addEventListener('click', function() {
+                    this.classList.toggle('selected');
+                    updateSelectedAttractions();
+                });
+            });
+        }
+
+        function updateSelectedCategories() {
+            selectedCategories = [];
+            document.querySelectorAll('#quick-categories .attraction-chip.selected').forEach(chip => {
+                selectedCategories.push(chip.dataset.category);
+            });
+        }
+
+        function updateSelectedAttractions() {
+            selectedAttractionIds = [];
+            document.querySelectorAll('#custom-attractions .attraction-chip.selected').forEach(chip => {
+                selectedAttractionIds.push(parseInt(chip.dataset.attractionId));
+            });
+        }
+
+        async function submitQuickPlan() {
+            const destinationId = document.getElementById('quick-destination').value;
+            const days = document.getElementById('quick-days').value;
+            const budget = document.getElementById('quick-budget').value;
+            const minRating = document.getElementById('quick-min-rating').value;
+
+            if (!destinationId) {
+                alert('请选择目的地');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/plan`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        destination_id: parseInt(destinationId),
+                        num_days: parseInt(days),
+                        budget: parseFloat(budget),
+                        preferred_categories: selectedCategories,
+                        min_rating: parseFloat(minRating)
+                    })
+                });
+
+                const data = await response.json();
+                hideLoading();
+
+                if (data.success) {
+                    lastPlanResult = data;
+                    renderPlanResult(data);
+                } else {
+                    alert('规划失败: ' + data.message);
+                }
+            } catch (error) {
+                hideLoading();
+                console.error('Error planning:', error);
+                alert('规划过程中发生错误');
+            }
+        }
+
+        async function submitCustomPlan() {
+            const days = document.getElementById('custom-days').value;
+            const budget = document.getElementById('custom-budget').value;
+
+            if (selectedAttractionIds.length === 0) {
+                alert('请至少选择一个景点');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/plan`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        attraction_ids: selectedAttractionIds,
+                        num_days: parseInt(days),
+                        budget: parseFloat(budget)
+                    })
+                });
+
+                const data = await response.json();
+                hideLoading();
+
+                if (data.success) {
+                    lastPlanResult = data;
+                    renderPlanResult(data);
+                } else {
+                    alert('规划失败: ' + data.message);
+                }
+            } catch (error) {
+                hideLoading();
+                console.error('Error planning:', error);
+                alert('规划过程中发生错误');
+            }
+        }
+
+        function renderPlanResult(data) {
+            const resultSection = document.getElementById('result-section');
+            resultSection.style.display = 'block';
+            resultSection.classList.add('fade-in');
+
+            if (data.plans && data.plans.length > 0) {
+                document.getElementById('plan-count').textContent = data.plans.length;
+                currentSelectedPlanIndex = 0;
+
+                const tabsHtml = data.plans.map((plan, index) => `
+                    <li class="nav-item">
+                        <button class="nav-link ${index === 0 ? 'active' : ''}" 
+                                id="plan-tab-${index}" 
+                                data-bs-toggle="tab" 
+                                data-bs-target="#plan-content-${index}"
+                                type="button"
+                                data-plan-index="${index}">
+                            ${getStrategyIcon(plan.strategy?.id)}
+                            ${plan.strategy?.name || `方案 ${index + 1}`}
+                            <span class="badge bg-secondary ms-1">
+                                ${plan.total_cost.toFixed(0)}元 | ${plan.total_distance.toFixed(1)}km
+                            </span>
+                        </button>
+                    </li>
+                `).join('');
+                document.getElementById('plan-tabs').innerHTML = tabsHtml;
+
+                const contentHtml = data.plans.map((plan, index) => `
+                    <div class="tab-pane fade ${index === 0 ? 'show active' : ''}" 
+                         id="plan-content-${index}"
+                         data-plan-index="${index}">
+                        
+                        ${renderPlanSummary(plan)}
+                        
+                        ${renderPlanItinerary(plan)}
+                    </div>
+                `).join('');
+                document.getElementById('plan-tab-content').innerHTML = contentHtml;
+
+                document.querySelectorAll('[data-plan-index]').forEach(tab => {
+                    tab.addEventListener('click', function() {
+                        const planIndex = parseInt(this.dataset.planIndex);
+                        if (!isNaN(planIndex)) {
+                            currentSelectedPlanIndex = planIndex;
+                        }
+                    });
+                });
+            } else {
+                document.getElementById('plan-count').textContent = '1';
+                currentSelectedPlanIndex = 0;
+
+                const tabsHtml = `
+                    <li class="nav-item">
+                        <button class="nav-link active" 
+                                id="plan-tab-0" 
+                                data-bs-toggle="tab" 
+                                data-bs-target="#plan-content-0"
+                                type="button">
+                            <i class="bi bi-check-circle me-1"></i>
+                            推荐方案
+                            <span class="badge bg-secondary ms-1">
+                                ${data.total_cost?.toFixed(0) || 0}元 | ${data.total_distance?.toFixed(1) || 0}km
+                            </span>
+                        </button>
+                    </li>
+                `;
+                document.getElementById('plan-tabs').innerHTML = tabsHtml;
+
+                const contentHtml = `
+                    <div class="tab-pane fade show active" id="plan-content-0">
+                        ${renderPlanSummary(data)}
+                        ${renderPlanItinerary(data)}
+                    </div>
+                `;
+                document.getElementById('plan-tab-content').innerHTML = contentHtml;
+            }
+
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function getStrategyIcon(strategyId) {
+            const icons = {
+                'balanced': '<i class="bi bi-bar-chart me-1"></i>',
+                'distance_first': '<i class="bi bi-signpost me-1"></i>',
+                'popularity_first': '<i class="bi bi-fire me-1"></i>',
+                'rating_first': '<i class="bi bi-star me-1"></i>',
+                'budget_friendly': '<i class="bi bi-wallet2 me-1"></i>'
+            };
+            return icons[strategyId] || '<i class="bi bi-check-circle me-1"></i>';
+        }
+
+        function renderPlanSummary(plan) {
+            const summary = plan.summary || {};
+            return `
+                <div class="row mb-4">
+                    ${plan.strategy ? `
+                        <div class="col-12 mb-3">
+                            <div class="alert alert-info">
+                                <h6 class="alert-heading mb-1">
+                                    <i class="bi bi-info-circle me-2"></i>
+                                    ${plan.strategy.name}
+                                </h6>
+                                <p class="mb-0 small">${plan.strategy.description}</p>
+                            </div>
+                        </div>
+                    ` : ''}
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-calendar-check display-5 text-primary"></i>
+                                <h3 class="mt-2 mb-0">${plan.total_days}</h3>
+                                <p class="text-muted small mb-0">天行程</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-currency-yen display-5 text-success"></i>
+                                <h3 class="mt-2 mb-0">${plan.total_cost?.toFixed(0) || 0}</h3>
+                                <p class="text-muted small mb-0">元总费用</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-geo display-5 text-info"></i>
+                                <h3 class="mt-2 mb-0">${plan.total_distance?.toFixed(1) || 0}</h3>
+                                <p class="text-muted small mb-0">公里行程</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-star display-5 text-warning"></i>
+                                <h3 class="mt-2 mb-0">${summary.total_attractions || 0}</h3>
+                                <p class="text-muted small mb-0">个景点</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPlanItinerary(plan) {
+            const itinerary = plan.itinerary || [];
+            if (itinerary.length === 0) {
+                return '<p class="text-muted text-center">暂无行程数据</p>';
+            }
+
+            return itinerary.map(day => `
+                <div class="day-card mb-4">
+                    <h4 class="mb-3">
+                        <i class="bi bi-sunrise me-2"></i>
+                        第 ${day.day_number} 天
+                    </h4>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <small class="text-white-50">
+                                <i class="bi bi-wallet2 me-1"></i> 费用: ¥${day.total_cost?.toFixed(0) || 0}
+                            </small>
+                        </div>
+                        <div class="col-md-6 text-md-end">
+                            <small class="text-white-50">
+                                <i class="bi bi-signpost me-1"></i> 距离: ${day.total_distance?.toFixed(1) || 0} km
+                            </small>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded p-3 text-dark">
+                        ${(day.attractions || []).map((attr, index) => `
+                            <div class="timeline-item">
+                                <div class="d-flex align-items-center">
+                                    <span class="badge bg-primary me-3">${index + 1}</span>
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1">${attr.name}</h6>
+                                        <div class="small text-muted">
+                                            <i class="bi bi-tag me-1"></i>${attr.category || '未知'}
+                                            <span class="mx-2">|</span>
+                                            <i class="bi bi-currency-yen me-1"></i>${attr.ticket_price || '免费'}
+                                            <span class="mx-2">|</span>
+                                            <i class="bi bi-clock me-1"></i>${attr.recommended_duration || 2}小时
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function saveItinerary() {
+            if (!lastPlanResult) {
+                alert('没有可保存的行程');
+                return;
+            }
+
+            let selectedPlan = null;
+            let planTitle = '';
+
+            if (lastPlanResult.plans && lastPlanResult.plans.length > 0) {
+                selectedPlan = lastPlanResult.plans[currentSelectedPlanIndex] || lastPlanResult.plans[0];
+                planTitle = selectedPlan.strategy?.name || `我的${selectedPlan.total_days}天行程`;
+            } else {
+                selectedPlan = lastPlanResult;
+                planTitle = `我的${selectedPlan.total_days}天行程`;
+            }
+
+            if (!selectedPlan) {
+                alert('没有可保存的行程');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/itineraries`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        title: planTitle,
+                        total_days: selectedPlan.total_days,
+                        total_cost: selectedPlan.total_cost
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    alert('行程保存成功！');
+                    loadMyItineraries();
+                } else {
+                    alert('保存失败: ' + data.message);
+                }
+            } catch (error) {
+                console.error('Error saving itinerary:', error);
+                alert('保存过程中发生错误');
+            }
+        }
+
+        async function loadMyItineraries() {
+            try {
+                const response = await fetch(`${API_BASE}/itineraries`);
+                const data = await response.json();
+                
+                const container = document.getElementById('my-itineraries');
+                if (data.success && data.data.length > 0) {
+                    container.innerHTML = data.data.map(it => `
+                        <div class="card mb-3">
+                            <div class="card-body d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h5 class="card-title mb-1">${it.title}</h5>
+                                    <p class="text-muted small mb-0">
+                                        ${it.total_days || '?'} 天 · 
+                                        ¥${it.total_cost?.toFixed(0) || '?'} · 
+                                        ${it.status}
+                                    </p>
+                                </div>
+                                <button class="btn btn-sm btn-outline-danger delete-itinerary" data-id="${it.id}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    container.querySelectorAll('.delete-itinerary').forEach(btn => {
+                        btn.addEventListener('click', async function() {
+                            if (confirm('确定要删除这个行程吗？')) {
+                                await deleteItinerary(this.dataset.id);
+                            }
+                        });
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading itineraries:', error);
+            }
+        }
+
+        async function deleteItinerary(id) {
+            try {
+                const response = await fetch(`${API_BASE}/itineraries/${id}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                if (data.success) {
+                    loadMyItineraries();
+                }
+            } catch (error) {
+                console.error('Error deleting itinerary:', error);
+            }
+        }
+
+        function resetPlanner() {
+            document.getElementById('result-section').style.display = 'none';
+            lastPlanResult = null;
+            selectedAttractionIds = [];
+            selectedCategories = [];
+            
+            document.querySelectorAll('.attraction-chip.selected').forEach(chip => {
+                chip.classList.remove('selected');
+            });
+            
+            document.querySelector('a[href="#planner"]').click();
+        }
+
+        function showLoading() {
+            document.getElementById('loading-spinner').classList.add('active');
+            document.getElementById('result-section').style.display = 'none';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading-spinner').classList.remove('active');
+        }
+    </script>
+</body>
+</html>
