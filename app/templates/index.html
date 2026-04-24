@@ -396,16 +396,20 @@
                     行程规划结果
                 </h2>
                 
-                <div id="result-summary" class="row mb-4">
+                <div id="plan-info" class="mb-4">
+                    <p class="text-muted">为您生成了 <span id="plan-count" class="fw-bold text-primary">0</span> 条不同策略的路线方案，请选择最适合您的行程：</p>
                 </div>
 
-                <div id="result-itinerary">
+                <ul class="nav nav-tabs mb-4" id="plan-tabs">
+                </ul>
+
+                <div class="tab-content" id="plan-tab-content">
                 </div>
 
                 <div class="text-center mt-4">
                     <button class="btn btn-outline-primary me-2" id="save-itinerary-btn">
                         <i class="bi bi-save me-2"></i>
-                        保存行程
+                        保存当前方案
                     </button>
                     <button class="btn btn-outline-secondary" id="reset-btn">
                         <i class="bi bi-arrow-counterclockwise me-2"></i>
@@ -444,6 +448,7 @@
         let selectedAttractionIds = [];
         let selectedCategories = [];
         let lastPlanResult = null;
+        let currentSelectedPlanIndex = 0;
 
         document.addEventListener('DOMContentLoaded', function() {
             loadDestinations();
@@ -696,69 +701,180 @@
             resultSection.style.display = 'block';
             resultSection.classList.add('fade-in');
 
-            const summaryHtml = `
-                <div class="col-md-3">
-                    <div class="card text-center">
-                        <div class="card-body">
-                            <i class="bi bi-calendar-check display-4 text-primary"></i>
-                            <h3 class="mt-2">${data.total_days}</h3>
-                            <p class="text-muted mb-0">天行程</p>
+            if (data.plans && data.plans.length > 0) {
+                document.getElementById('plan-count').textContent = data.plans.length;
+                currentSelectedPlanIndex = 0;
+
+                const tabsHtml = data.plans.map((plan, index) => `
+                    <li class="nav-item">
+                        <button class="nav-link ${index === 0 ? 'active' : ''}" 
+                                id="plan-tab-${index}" 
+                                data-bs-toggle="tab" 
+                                data-bs-target="#plan-content-${index}"
+                                type="button"
+                                data-plan-index="${index}">
+                            ${getStrategyIcon(plan.strategy?.id)}
+                            ${plan.strategy?.name || `方案 ${index + 1}`}
+                            <span class="badge bg-secondary ms-1">
+                                ${plan.total_cost.toFixed(0)}元 | ${plan.total_distance.toFixed(1)}km
+                            </span>
+                        </button>
+                    </li>
+                `).join('');
+                document.getElementById('plan-tabs').innerHTML = tabsHtml;
+
+                const contentHtml = data.plans.map((plan, index) => `
+                    <div class="tab-pane fade ${index === 0 ? 'show active' : ''}" 
+                         id="plan-content-${index}"
+                         data-plan-index="${index}">
+                        
+                        ${renderPlanSummary(plan)}
+                        
+                        ${renderPlanItinerary(plan)}
+                    </div>
+                `).join('');
+                document.getElementById('plan-tab-content').innerHTML = contentHtml;
+
+                document.querySelectorAll('[data-plan-index]').forEach(tab => {
+                    tab.addEventListener('click', function() {
+                        const planIndex = parseInt(this.dataset.planIndex);
+                        if (!isNaN(planIndex)) {
+                            currentSelectedPlanIndex = planIndex;
+                        }
+                    });
+                });
+            } else {
+                document.getElementById('plan-count').textContent = '1';
+                currentSelectedPlanIndex = 0;
+
+                const tabsHtml = `
+                    <li class="nav-item">
+                        <button class="nav-link active" 
+                                id="plan-tab-0" 
+                                data-bs-toggle="tab" 
+                                data-bs-target="#plan-content-0"
+                                type="button">
+                            <i class="bi bi-check-circle me-1"></i>
+                            推荐方案
+                            <span class="badge bg-secondary ms-1">
+                                ${data.total_cost?.toFixed(0) || 0}元 | ${data.total_distance?.toFixed(1) || 0}km
+                            </span>
+                        </button>
+                    </li>
+                `;
+                document.getElementById('plan-tabs').innerHTML = tabsHtml;
+
+                const contentHtml = `
+                    <div class="tab-pane fade show active" id="plan-content-0">
+                        ${renderPlanSummary(data)}
+                        ${renderPlanItinerary(data)}
+                    </div>
+                `;
+                document.getElementById('plan-tab-content').innerHTML = contentHtml;
+            }
+
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function getStrategyIcon(strategyId) {
+            const icons = {
+                'balanced': '<i class="bi bi-bar-chart me-1"></i>',
+                'distance_first': '<i class="bi bi-signpost me-1"></i>',
+                'popularity_first': '<i class="bi bi-fire me-1"></i>',
+                'rating_first': '<i class="bi bi-star me-1"></i>',
+                'budget_friendly': '<i class="bi bi-wallet2 me-1"></i>'
+            };
+            return icons[strategyId] || '<i class="bi bi-check-circle me-1"></i>';
+        }
+
+        function renderPlanSummary(plan) {
+            const summary = plan.summary || {};
+            return `
+                <div class="row mb-4">
+                    ${plan.strategy ? `
+                        <div class="col-12 mb-3">
+                            <div class="alert alert-info">
+                                <h6 class="alert-heading mb-1">
+                                    <i class="bi bi-info-circle me-2"></i>
+                                    ${plan.strategy.name}
+                                </h6>
+                                <p class="mb-0 small">${plan.strategy.description}</p>
+                            </div>
+                        </div>
+                    ` : ''}
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-calendar-check display-5 text-primary"></i>
+                                <h3 class="mt-2 mb-0">${plan.total_days}</h3>
+                                <p class="text-muted small mb-0">天行程</p>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="card text-center">
-                        <div class="card-body">
-                            <i class="bi bi-currency-yen display-4 text-success"></i>
-                            <h3 class="mt-2">${data.total_cost.toFixed(0)}</h3>
-                            <p class="text-muted mb-0">元总费用</p>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-currency-yen display-5 text-success"></i>
+                                <h3 class="mt-2 mb-0">${plan.total_cost?.toFixed(0) || 0}</h3>
+                                <p class="text-muted small mb-0">元总费用</p>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="card text-center">
-                        <div class="card-body">
-                            <i class="bi bi-geo display-4 text-info"></i>
-                            <h3 class="mt-2">${data.total_distance.toFixed(1)}</h3>
-                            <p class="text-muted mb-0">公里行程</p>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-geo display-5 text-info"></i>
+                                <h3 class="mt-2 mb-0">${plan.total_distance?.toFixed(1) || 0}</h3>
+                                <p class="text-muted small mb-0">公里行程</p>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="card text-center">
-                        <div class="card-body">
-                            <i class="bi bi-star display-4 text-warning"></i>
-                            <h3 class="mt-2">${data.summary?.total_attractions || 0}</h3>
-                            <p class="text-muted mb-0">个景点</p>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body py-3">
+                                <i class="bi bi-star display-5 text-warning"></i>
+                                <h3 class="mt-2 mb-0">${summary.total_attractions || 0}</h3>
+                                <p class="text-muted small mb-0">个景点</p>
+                            </div>
                         </div>
                     </div>
                 </div>
             `;
-            document.getElementById('result-summary').innerHTML = summaryHtml;
+        }
 
-            const itineraryHtml = data.itinerary.map(day => `
-                <div class="day-card">
+        function renderPlanItinerary(plan) {
+            const itinerary = plan.itinerary || [];
+            if (itinerary.length === 0) {
+                return '<p class="text-muted text-center">暂无行程数据</p>';
+            }
+
+            return itinerary.map(day => `
+                <div class="day-card mb-4">
                     <h4 class="mb-3">
                         <i class="bi bi-sunrise me-2"></i>
                         第 ${day.day_number} 天
                     </h4>
                     <div class="row mb-3">
                         <div class="col-md-6">
-                            <small><i class="bi bi-wallet2 me-1"></i> 费用: ¥${day.total_cost.toFixed(0)}</small>
+                            <small class="text-white-50">
+                                <i class="bi bi-wallet2 me-1"></i> 费用: ¥${day.total_cost?.toFixed(0) || 0}
+                            </small>
                         </div>
                         <div class="col-md-6 text-md-end">
-                            <small><i class="bi bi-signpost me-1"></i> 距离: ${day.total_distance.toFixed(1)} km</small>
+                            <small class="text-white-50">
+                                <i class="bi bi-signpost me-1"></i> 距离: ${day.total_distance?.toFixed(1) || 0} km
+                            </small>
                         </div>
                     </div>
                     <div class="bg-white rounded p-3 text-dark">
-                        ${day.attractions.map((attr, index) => `
+                        ${(day.attractions || []).map((attr, index) => `
                             <div class="timeline-item">
                                 <div class="d-flex align-items-center">
                                     <span class="badge bg-primary me-3">${index + 1}</span>
-                                    <div>
+                                    <div class="flex-grow-1">
                                         <h6 class="mb-1">${attr.name}</h6>
                                         <div class="small text-muted">
-                                            <i class="bi bi-tag me-1"></i>${attr.category}
+                                            <i class="bi bi-tag me-1"></i>${attr.category || '未知'}
                                             <span class="mx-2">|</span>
                                             <i class="bi bi-currency-yen me-1"></i>${attr.ticket_price || '免费'}
                                             <span class="mx-2">|</span>
@@ -771,13 +887,26 @@
                     </div>
                 </div>
             `).join('');
-            document.getElementById('result-itinerary').innerHTML = itineraryHtml;
-
-            resultSection.scrollIntoView({ behavior: 'smooth' });
         }
 
         async function saveItinerary() {
             if (!lastPlanResult) {
+                alert('没有可保存的行程');
+                return;
+            }
+
+            let selectedPlan = null;
+            let planTitle = '';
+
+            if (lastPlanResult.plans && lastPlanResult.plans.length > 0) {
+                selectedPlan = lastPlanResult.plans[currentSelectedPlanIndex] || lastPlanResult.plans[0];
+                planTitle = selectedPlan.strategy?.name || `我的${selectedPlan.total_days}天行程`;
+            } else {
+                selectedPlan = lastPlanResult;
+                planTitle = `我的${selectedPlan.total_days}天行程`;
+            }
+
+            if (!selectedPlan) {
                 alert('没有可保存的行程');
                 return;
             }
@@ -789,9 +918,9 @@
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        title: `我的${lastPlanResult.total_days}天行程`,
-                        total_days: lastPlanResult.total_days,
-                        total_cost: lastPlanResult.total_cost
+                        title: planTitle,
+                        total_days: selectedPlan.total_days,
+                        total_cost: selectedPlan.total_cost
                     })
                 });
 
